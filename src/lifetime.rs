@@ -7,14 +7,14 @@ use syn::{
 };
 
 pub struct CollectLifetimes {
-    pub elided: Vec<Lifetime>,
+    // pub elided: Vec<Lifetime>,
     pub explicit: Vec<Lifetime>,
 }
 
 impl CollectLifetimes {
     pub fn new() -> Self {
         CollectLifetimes {
-            elided: Vec::new(),
+            // elided: Vec::new(),
             explicit: Vec::new(),
         }
     }
@@ -35,10 +35,11 @@ impl CollectLifetimes {
     }
 
     fn next_lifetime(&mut self, span: Span) -> Lifetime {
-        let name = format!("'life{}", self.elided.len());
-        let life = Lifetime::new(&name, span);
-        self.elided.push(life.clone());
-        life
+        // let name = format!("'life{}", self.elided.len());
+        // let life = Lifetime::new(&name, span);
+        // self.elided.push(life.clone());
+        // life
+        Lifetime::new("'async_trait", span)
     }
 }
 

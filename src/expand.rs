@@ -153,13 +153,11 @@ fn lint_suppress_without_body() -> Attribute {
 //     async fn f<T>(&self, x: &T) -> Ret;
 //
 // Output:
-//     fn f<'life0, 'life1, 'async_trait, T>(
-//         &'life0 self,
-//         x: &'life1 T,
+//     fn f<'async_trait, T>(
+//         &'async_trait self,
+//         x: &'async_trait T,
 //     ) -> Pin<Box<dyn Future<Output = Ret> + Send + 'async_trait>>
 //     where
-//         'life0: 'async_trait,
-//         'life1: 'async_trait,
 //         T: 'async_trait,
 //         Self: Sync + 'async_trait;
 fn transform_sig(
@@ -235,12 +233,12 @@ fn transform_sig(
         sig.generics.gt_token = Some(Token![>](sig.paren_token.span.join()));
     }
 
-    for elided in lifetimes.elided {
-        sig.generics.params.push(parse_quote!(#elided));
-        where_clause_or_default(&mut sig.generics.where_clause)
-            .predicates
-            .push(parse_quote_spanned!(elided.span()=> #elided: 'async_trait));
-    }
+    // for elided in lifetimes.elided {
+    //     sig.generics.params.push(parse_quote!(#elided));
+    //     where_clause_or_default(&mut sig.generics.where_clause)
+    //         .predicates
+    //         .push(parse_quote_spanned!(elided.span()=> #elided: 'async_trait));
+    // }
 
     sig.generics.params.push(parse_quote!('async_trait));
 
@@ -283,11 +281,32 @@ fn transform_sig(
             Context::Impl { .. } => false,
         });
 
-        where_clause_or_default(&mut sig.generics.where_clause)
-            .predicates
-            .push(parse_quote! {
-                Self: #(#bounds +)* 'async_trait
-            });
+        // where_clause_or_default(&mut sig.generics.where_clause)
+        //     .predicates
+        //     .push(parse_quote! {
+        //         Self: #(#bounds +)* 'async_trait
+        //     });
+
+        let receiver_is_ref = sig
+            .receiver()
+            .map_or(false, |r| matches!(r.ty.as_ref(), Type::Reference(_)));
+
+        if receiver_is_ref {
+            let bounds: Vec<_> = bounds.collect();
+            if !bounds.is_empty() {
+                where_clause_or_default(&mut sig.generics.where_clause)
+                    .predicates
+                    .push(parse_quote! {
+                        Self: #(#bounds +)*
+                    });
+            }
+        } else {
+            where_clause_or_default(&mut sig.generics.where_clause)
+                .predicates
+                .push(parse_quote! {
+                    Self: #(#bounds +)* 'async_trait
+                });
+        }
     }
 
     for (i, arg) in sig.inputs.iter_mut().enumerate() {
